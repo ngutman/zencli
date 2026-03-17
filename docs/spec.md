@@ -19,12 +19,16 @@ Initial scope:
    - full conversation/comments
    - screenshots and other attachments
    - optional audit trail for deeper history
+3. Support one safe ticket update flow:
+   - reassign the ticket team/group
+   - add a private internal note
 
 Implementation note:
 
-- the current codebase is an early MVP focused on read flows
+- the current codebase is a mostly read-focused MVP with one narrow safe write flow
 - the implemented auth UX currently uses global flags for `--subdomain`, `--email`, `--api-token`, and `--oauth-token`
 - `zen auth add <name> --auth api_token|oauth_token` prompts for a secret unless you pass `--token` or a direct token flag
+- the first write flow is limited to reassigning a ticket team/group and adding private internal notes
 
 ## Inspiration: gogcli-style UX
 
@@ -40,8 +44,8 @@ Follow these `gogcli` patterns:
 
 ## Non-goals for v1
 
-- creating/updating tickets
-- replying to tickets
+- broad ticket mutation support beyond the narrow safe update flow
+- public ticket replies from the CLI without explicit approval guardrails
 - managing macros, views, triggers, SLAs
 - omnichannel / chat agent actions
 - full admin surface
@@ -207,9 +211,11 @@ Behavior:
 ```text
 zen tickets search [TEXT...] [flags]
 zen tickets get <ticket-id>
+zen tickets tags <ticket-id>
 zen tickets content <ticket-id> [flags]
 zen tickets comments <ticket-id> [flags]
 zen tickets audits <ticket-id> [flags]
+zen tickets update <ticket-id> [flags]
 zen tickets attachments list <ticket-id> [flags]
 zen tickets attachments download <ticket-id> [flags]
 zen tickets url <ticket-id>
@@ -308,6 +314,59 @@ updated_at
 tags
 url
 ```
+
+### `zen tickets tags <ticket-id>`
+
+Fetch the tags for one ticket only.
+
+Why this command should exist even though `tickets get` already includes tags:
+
+- lighter read path for scripts that only need tags
+- avoids fetching unrelated metadata when tags are the only thing you care about
+- provides stable output tailored for shell pipelines and tag audits
+
+Maps to:
+
+- `GET /api/v2/tickets/{ticket_id}/tags`
+
+Flags:
+
+```text
+--sort alpha|none          Optional local sort. Default: none/preserve API order
+```
+
+Human output:
+
+```text
+#12345 tags (3)
+billing
+enterprise
+refund
+```
+
+Plain output:
+
+```text
+ticket_id  tag
+12345      billing
+12345      enterprise
+12345      refund
+```
+
+JSON output:
+
+```json
+{
+  "ticket_id": 12345,
+  "tags": ["billing", "enterprise", "refund"]
+}
+```
+
+Notes:
+
+- empty tag sets should still succeed and return an empty list
+- preserve the API order by default; optionally allow local alphabetical sort later
+- this is a read-only command; tag mutation belongs in separate write flows
 
 ### `zen tickets comments <ticket-id>`
 
@@ -452,6 +511,59 @@ Human output:
 - author
 - compact event summary list
 
+### `zen tickets update <ticket-id>`
+
+Safe ticket mutation command.
+
+Supports:
+
+1. changing the assigned team/group
+2. adding an internal note
+3. doing both in one update call / audit event
+
+Maps to:
+
+- `PUT /api/v2/tickets/{ticket_id}`
+
+Flags:
+
+```text
+--team TEAM_OR_ID          Exact group name match or numeric group id
+--note TEXT                Internal note body
+--note-file PATH           Read internal note body from a file
+```
+
+Safety rules:
+
+- at least one of `--team` or `--note` / `--note-file` is required
+- `--note` and `--note-file` are mutually exclusive
+- when a note is sent, the request must always include `comment.public=false`
+- the CLI must not expose a public reply flag in this command
+- the API client should reject public comments unless a caller explicitly opts in with a separate approval signal
+- team names should resolve by exact case-insensitive group-name match to avoid ambiguous reassignments
+
+Example request body:
+
+```json
+{
+  "ticket": {
+    "group_id": 123456,
+    "comment": {
+      "body": "Internal handoff: moving this to Tier 2.",
+      "public": false
+    }
+  }
+}
+```
+
+Human output should confirm:
+
+- ticket id
+- subject / status
+- team name and id when changed
+- whether a private note was added
+- browser URL when available
+
 ### `zen tickets attachments list <ticket-id>`
 
 List flattened attachments across all comments.
@@ -569,6 +681,17 @@ Note:
 - this does **not** return the full conversation thread
 - only the first comment is available via `description`
 
+### Ticket tags
+
+Primary dedicated endpoint:
+
+- `GET /api/v2/tickets/{ticket_id}/tags`
+
+Notes:
+
+- use this for a focused tags-only read path
+- `GET /api/v2/tickets/{ticket_id}` also includes `tags`, but returns more metadata than needed for tag-only automation
+
 ### Ticket comments
 
 - `GET /api/v2/tickets/{ticket_id}/comments`
@@ -652,6 +775,7 @@ Suggested stable exit codes:
 - auth profiles
 - `tickets search`
 - `tickets get`
+- `tickets tags`
 - `tickets comments`
 - `tickets content`
 - `tickets attachments list`
@@ -671,9 +795,9 @@ Suggested stable exit codes:
 
 ### Phase 3: write workflows
 
-- add internal note
-- public reply
-- update assignee/group/status/tags
+- safe update flow for internal note + team/group reassignment
+- public reply with explicit approval guardrails
+- update assignee/group/status/tags more broadly
 - bulk updates
 
 ## Recommended Go layout
@@ -685,6 +809,7 @@ internal/cmd/auth.go
 internal/cmd/tickets.go
 internal/cmd/tickets_search.go
 internal/cmd/tickets_get.go
+internal/cmd/tickets_tags.go
 internal/cmd/tickets_comments.go
 internal/cmd/tickets_content.go
 internal/cmd/tickets_attachments.go
@@ -711,7 +836,7 @@ Recommended:
 1. Binary name: `zen`, `zd`, or `zencli`?
 2. Should v1 default `tickets content` to include audits, or keep audits opt-in?
 3. Should `--account` mean a saved profile name, or do you want `--profile` and `--account` separately?
-4. Do you want write actions in the first release, or keep it read-only first?
+4. Should the first release stop at safe private updates, or expand into broader write actions?
 5. Should attachment download dedupe by content hash or preserve all originals?
 
 ## Official API constraints this spec is built around

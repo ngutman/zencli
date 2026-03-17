@@ -1,6 +1,7 @@
 package zendeskapi
 
 import (
+	"bytes"
 	"context"
 	"encoding/base64"
 	"encoding/json"
@@ -168,6 +169,27 @@ type TicketShowResponse struct {
 	Organizations []Organization `json:"organizations,omitempty"`
 }
 
+type TagsResponse struct {
+	Tags []string `json:"tags,omitempty"`
+}
+
+type UpdateTicketComment struct {
+	Body        string `json:"body,omitempty"`
+	HTMLBody    string `json:"html_body,omitempty"`
+	Public      bool   `json:"public"`
+	AllowPublic bool   `json:"-"`
+}
+
+type UpdateTicketRequest struct {
+	GroupID *int64               `json:"group_id,omitempty"`
+	Comment *UpdateTicketComment `json:"comment,omitempty"`
+}
+
+type TicketUpdateResponse struct {
+	Ticket Ticket `json:"ticket"`
+	Audit  Audit  `json:"audit,omitempty"`
+}
+
 type CommentsResponse struct {
 	Comments     []Comment    `json:"comments,omitempty"`
 	Users        []User       `json:"users,omitempty"`
@@ -291,6 +313,34 @@ func (c *Client) GetTicket(ctx context.Context, ticketID int64, include string) 
 	}
 	var resp TicketShowResponse
 	if err := c.getJSON(ctx, "/api/v2/tickets/"+strconv.FormatInt(ticketID, 10), query, &resp); err != nil {
+		return nil, err
+	}
+	return &resp, nil
+}
+
+func (c *Client) GetTicketTags(ctx context.Context, ticketID int64) (*TagsResponse, error) {
+	var resp TagsResponse
+	if err := c.getJSON(ctx, "/api/v2/tickets/"+strconv.FormatInt(ticketID, 10)+"/tags", nil, &resp); err != nil {
+		return nil, err
+	}
+	return &resp, nil
+}
+
+func (c *Client) UpdateTicket(ctx context.Context, ticketID int64, update UpdateTicketRequest) (*TicketUpdateResponse, error) {
+	if err := validateUpdateTicketRequest(update); err != nil {
+		return nil, err
+	}
+	body, err := json.Marshal(map[string]any{"ticket": update})
+	if err != nil {
+		return nil, err
+	}
+	req, err := c.newRequest(ctx, http.MethodPut, "/api/v2/tickets/"+strconv.FormatInt(ticketID, 10), nil, bytes.NewReader(body))
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("Content-Type", "application/json")
+	var resp TicketUpdateResponse
+	if err := c.doJSON(req, &resp); err != nil {
 		return nil, err
 	}
 	return &resp, nil
@@ -422,6 +472,23 @@ func (c *Client) DownloadAttachment(ctx context.Context, rawURL string, dst io.W
 	return io.Copy(dst, resp.Body)
 }
 
+func validateUpdateTicketRequest(update UpdateTicketRequest) error {
+	if update.GroupID == nil && update.Comment == nil {
+		return errors.New("empty ticket update")
+	}
+	if update.Comment == nil {
+		return nil
+	}
+	comment := update.Comment
+	if strings.TrimSpace(comment.Body) == "" && strings.TrimSpace(comment.HTMLBody) == "" {
+		return errors.New("ticket comment body is required")
+	}
+	if comment.Public && !comment.AllowPublic {
+		return errors.New("public ticket comments require explicit approval")
+	}
+	return nil
+}
+
 func buildListQuery(opts ListOptions) url.Values {
 	query := url.Values{}
 	if opts.Include != "" {
@@ -457,6 +524,10 @@ func (c *Client) getJSON(ctx context.Context, apiPath string, query url.Values, 
 	if err != nil {
 		return err
 	}
+	return c.doJSON(req, dest)
+}
+
+func (c *Client) doJSON(req *http.Request, dest any) error {
 	resp, err := c.http.Do(req)
 	if err != nil {
 		return err

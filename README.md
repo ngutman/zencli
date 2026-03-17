@@ -1,6 +1,6 @@
 # 🧰 zencli — Zendesk in your terminal.
 
-Fast, script-friendly Zendesk CLI for searching tickets, reading ticket threads, and downloading screenshots/attachments.
+Fast, script-friendly Zendesk CLI for searching tickets, reading ticket threads, performing safe private handoffs, and downloading screenshots/attachments.
 
 Inspired by the UX style of [`gogcli`](https://github.com/steipete/gogcli) and [`wacli`](https://github.com/steipete/wacli):
 
@@ -13,7 +13,7 @@ Inspired by the UX style of [`gogcli`](https://github.com/steipete/gogcli) and [
 
 ## Status
 
-The project is already usable for **read workflows**:
+The project is already usable for **read workflows** plus a small **safe write workflow**:
 
 - authenticate with API token or imported OAuth access token
 - search tickets by Zendesk query syntax or friendly flags
@@ -22,16 +22,22 @@ The project is already usable for **read workflows**:
 - inspect audits
 - list and download screenshots / attachments
 - look up groups and users to build queries
+- reassign a ticket to a different team/group
+- add an internal note that is always sent as private
 
-Current implementation is intentionally read-focused. See `docs/spec.md` for the broader roadmap.
+Public replies are intentionally not supported by this workflow unless code explicitly opts into them. See `docs/spec.md` for the broader roadmap.
 
 ## Features
 
 - **Tickets**
   - search by status / assignee / group / tags / dates
+  - fetch ticket metadata
+  - fetch ticket tags only
   - fetch full ticket content
   - fetch comments only
   - fetch audits only
+  - reassign a ticket to a different team / group
+  - add private internal notes
   - list and download attachments
   - print browser URLs for tickets
 - **Auth**
@@ -151,11 +157,36 @@ This prompts for the token securely and stores it in your keychain.
 ./bin/zen --account work read 12345
 ```
 
-### 6. List and download screenshots
+### 6. Read ticket tags only
+
+```bash
+./bin/zen --account work tickets tags 12345
+./bin/zen --account work --json tickets tags 12345
+```
+
+### 7. List and download screenshots
 
 ```bash
 ./bin/zen --account work tickets attachments list 12345 --include-inline-images
 ./bin/zen --account work tickets attachments download 12345 --include-inline-images --only-images
+```
+
+### 8. Move a ticket to another team and add an internal note
+
+In Zendesk, “team” usually maps to a **group**.
+
+```bash
+./bin/zen --account work tickets update 12345 \
+  --team "Tier 2" \
+  --note "Handing off to Tier 2 for deeper investigation."
+```
+
+Use `--note-file` for longer private notes:
+
+```bash
+./bin/zen --account work tickets update 12345 \
+  --team "Tier 2" \
+  --note-file ./handoff-note.txt
 ```
 
 ## Common workflows
@@ -172,6 +203,14 @@ In Zendesk, “team” often maps to a **group**.
 
 ```bash
 ./bin/zen --account work tickets search --assignee "Extract Team"
+```
+
+### Reassign a ticket to another team with a private handoff note
+
+```bash
+./bin/zen --account work tickets update 12345 \
+  --team "Extract" \
+  --note "Internal handoff: please pick this up for the next investigation step."
 ```
 
 ### Read the full thread including screenshots
@@ -297,7 +336,8 @@ make zen -- tickets search --status open
 
 ## Current limitations
 
-- no write/update ticket flows yet
+- write support is intentionally narrow: only team/group reassignment and private internal notes
+- no public reply flow yet
 - no browser-based Zendesk OAuth login flow yet
 - saved OAuth auth currently stores an imported bearer token only
 - no Homebrew tap / package publishing configured yet
@@ -308,8 +348,9 @@ make zen -- tickets search --status open
 - API tokens and OAuth tokens are sensitive secrets; prefer passing them through the keychain-backed `auth add` flow
 - Zendesk API token permissions are effectively limited by the user role you authenticate as
 - for truly lower-privilege testing, use a lower-privilege Zendesk user rather than an admin-backed token
+- `tickets update` only creates private/internal notes; public replies require explicit code-level approval and are not exposed in the CLI flow
 - when downloading attachments, `zencli` only forwards Zendesk auth to the Zendesk host itself
 
 ## License
 
-License not yet specified.
+MIT. See [`LICENSE`](./LICENSE).

@@ -1,6 +1,6 @@
 # Usage
 
-This guide focuses on the current read-oriented MVP.
+This guide focuses on the current mostly-read CLI plus the safe ticket update flow for team reassignment and internal notes.
 
 ## Global flags
 
@@ -127,6 +127,14 @@ Search by date range:
 ./bin/zen --account work get 12345
 ```
 
+## Ticket tags
+
+```bash
+./bin/zen --account work tickets tags 12345
+./bin/zen --account work --json tickets tags 12345
+./bin/zen --account work tickets tags 12345 --sort alpha
+```
+
 ## Ticket thread / content
 
 Read the full ticket:
@@ -232,6 +240,44 @@ Action alias:
 ./bin/zen --account work tickets url 12345
 ```
 
+## Safe ticket updates
+
+Move a ticket to another team/group:
+
+```bash
+./bin/zen --account work tickets update 12345 --team "Tier 2"
+```
+
+Add an internal note only:
+
+```bash
+./bin/zen --account work tickets update 12345 \
+  --note "Internal note: waiting on a backend fix before replying."
+```
+
+Do both in one audit event:
+
+```bash
+./bin/zen --account work tickets update 12345 \
+  --team "Tier 2" \
+  --note "Internal handoff: moving this to Tier 2 for deeper investigation."
+```
+
+Read the note from a file:
+
+```bash
+./bin/zen --account work tickets update 12345 \
+  --team "Tier 2" \
+  --note-file ./handoff-note.txt
+```
+
+Notes:
+
+- `--team` accepts a numeric group ID or an exact group name match.
+- In Zendesk, “team” usually maps to a **group**.
+- Notes created by `tickets update` are always private/internal.
+- Public replies are intentionally not supported by this command.
+
 ## Groups
 
 List groups:
@@ -326,6 +372,7 @@ OAuth bearer token import / direct use:
 ## Notes
 
 - Zendesk “team” workflows usually map to **groups** and/or shared assignee users.
+- `tickets update` only sends private/internal notes and does not expose a public reply flag.
 - To inspect screenshots embedded inline in comments, use `--include-inline-images`.
 - `tickets get` returns metadata only; use `tickets content` or `tickets comments` for the full conversation.
 - Search results depend on Zendesk indexing and may lag behind the latest updates.
