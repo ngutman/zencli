@@ -14,5 +14,6 @@
 - groups and users helper commands
 - JSON and plain TSV output modes
 - Makefile, CI workflow, and GoReleaser config
+- GitHub Release flow for signed and notarized macOS CLI binaries
 - usage, auth, development, and release documentation
 - MIT license

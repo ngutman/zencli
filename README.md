@@ -56,7 +56,13 @@ Public replies are intentionally not supported by this workflow unless code expl
 
 Choose one of the following options.
 
-### Option A: Build locally
+### Option A: Download a release binary
+
+Download the archive for your platform from GitHub Releases, extract it, and place `zen` somewhere on your `PATH`.
+
+For macOS releases, the published CLI binaries are intended to be signed and notarized by the release workflow.
+
+### Option B: Build locally
 
 ```bash
 git clone <your-repo-url>
@@ -70,7 +76,7 @@ This builds the binary to:
 ./bin/zen
 ```
 
-### Option B: Plain `go build`
+### Option C: Plain `go build`
 
 ```bash
 go build -o ./bin/zen ./cmd/zen
