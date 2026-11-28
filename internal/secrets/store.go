@@ -10,7 +10,7 @@ import (
 	"github.com/99designs/keyring"
 	"golang.org/x/term"
 
-	"github.com/guti/zencli/internal/config"
+	"github.com/ngutman/zencli/internal/config"
 )
 
 const serviceName = "zencli"

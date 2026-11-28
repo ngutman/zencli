@@ -1,4 +1,4 @@
-module github.com/guti/zencli
+module github.com/ngutman/zencli
 
 go 1.25.0
 

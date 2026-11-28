@@ -10,8 +10,8 @@ import (
 
 	"github.com/alecthomas/kong"
 
-	"github.com/guti/zencli/internal/outfmt"
-	"github.com/guti/zencli/internal/zendeskapi"
+	"github.com/ngutman/zencli/internal/outfmt"
+	"github.com/ngutman/zencli/internal/zendeskapi"
 )
 
 var (
