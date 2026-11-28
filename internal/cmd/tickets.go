@@ -9,8 +9,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/guti/zencli/internal/config"
-	"github.com/guti/zencli/internal/zendeskapi"
+	"github.com/ngutman/zencli/internal/config"
+	"github.com/ngutman/zencli/internal/zendeskapi"
 )
 
 type TicketsCmd struct {
@@ -79,7 +79,7 @@ type TicketsContentCmd struct {
 	OutDir              string `name:"out-dir" help:"Output directory for downloaded attachments"`
 	MaxComments         int    `name:"max-comments" help:"Maximum comments to emit" default:"100"`
 	MaxAttachments      int    `name:"max-attachments" help:"Maximum attachments to emit/download"`
-	RedactPrivate       bool   `name:"redact-private" help:"Hide private comment bodies in human output"`
+	RedactPrivate       bool   `name:"redact-private" help:"Hide private comment bodies in output"`
 }
 
 type TicketsAuditsCmd struct {
@@ -413,6 +413,9 @@ func (c *TicketsContentCmd) Run(app *AppContext, flags *RootFlags) error {
 			return err
 		}
 	}
+	if c.RedactPrivate {
+		comments = redactPrivateComments(comments)
+	}
 	if app.IsJSON() {
 		return app.WriteJSON(map[string]any{
 			"ticket":        ticketResp.Ticket,
@@ -430,9 +433,6 @@ func (c *TicketsContentCmd) Run(app *AppContext, flags *RootFlags) error {
 		users := mergeUsers(ticketResp.Users, commentsResp.Users)
 		for _, comment := range comments {
 			body := commentBody(comment)
-			if c.RedactPrivate && !comment.Public {
-				body = "[private comment hidden]"
-			}
 			rows = append(rows, []string{
 				fmt.Sprintf("%d", comment.ID),
 				visibility(comment.Public),
@@ -463,9 +463,6 @@ func (c *TicketsContentCmd) Run(app *AppContext, flags *RootFlags) error {
 		_, _ = fmt.Fprintf(app.Stdout, "Author: %s\n", lookupUser(users, comment.AuthorID))
 		_, _ = fmt.Fprintf(app.Stdout, "Date: %s\n", comment.CreatedAt)
 		body := commentBody(comment)
-		if c.RedactPrivate && !comment.Public {
-			body = "[private comment hidden]"
-		}
 		_, _ = fmt.Fprintf(app.Stdout, "Body: %s\n", body)
 		if len(comment.Attachments) > 0 {
 			_, _ = fmt.Fprintln(app.Stdout, "Attachments:")
@@ -820,6 +817,21 @@ func resolveTicketTeam(ctx context.Context, client *zendeskapi.Client, value str
 	}
 }
 
+const redactedPrivateCommentBody = "[private comment hidden]"
+
+func redactPrivateComments(comments []zendeskapi.Comment) []zendeskapi.Comment {
+	out := make([]zendeskapi.Comment, len(comments))
+	for i, comment := range comments {
+		if !comment.Public {
+			comment.Body = redactedPrivateCommentBody
+			comment.PlainBody = redactedPrivateCommentBody
+			comment.HTMLBody = ""
+		}
+		out[i] = comment
+	}
+	return out
+}
+
 func visibility(public bool) string {
 	if public {
 		return "public"
@@ -868,9 +880,11 @@ func downloadAttachmentRefs(ctx context.Context, client *zendeskapi.Client, outD
 		size, err := client.DownloadAttachment(ctx, item.Attachment.ContentURL, f)
 		closeErr := f.Close()
 		if err != nil {
+			_ = os.Remove(target)
 			return nil, err
 		}
 		if closeErr != nil {
+			_ = os.Remove(target)
 			return nil, closeErr
 		}
 		results = append(results, map[string]any{

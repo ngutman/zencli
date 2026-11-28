@@ -10,7 +10,7 @@ CMD := ./cmd/zen
 
 VERSION := $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
 COMMIT := $(shell git rev-parse --short=12 HEAD 2>/dev/null || echo "")
-LDFLAGS := -X github.com/guti/zencli/internal/cmd.version=$(VERSION) -X github.com/guti/zencli/internal/cmd.commit=$(COMMIT)
+LDFLAGS := -X github.com/ngutman/zencli/internal/cmd.version=$(VERSION) -X github.com/ngutman/zencli/internal/cmd.commit=$(COMMIT)
 GO_TEST_FLAGS ?=
 TEST_FLAGS ?=
 TEST_PKGS ?= ./...
@@ -57,11 +57,11 @@ tools:
 	fi
 
 fmt: tools
-	@$(GOIMPORTS) -local github.com/guti/zencli -w .
+	@$(GOIMPORTS) -local github.com/ngutman/zencli -w .
 	@$(GOFUMPT) -w .
 
 fmt-check: tools
-	@$(GOIMPORTS) -local github.com/guti/zencli -w .
+	@$(GOIMPORTS) -local github.com/ngutman/zencli -w .
 	@$(GOFUMPT) -w .
 	@git diff --exit-code -- '*.go' go.mod go.sum
 

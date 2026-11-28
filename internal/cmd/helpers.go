@@ -16,9 +16,9 @@ import (
 
 	"github.com/99designs/keyring"
 
-	"github.com/guti/zencli/internal/config"
-	"github.com/guti/zencli/internal/secrets"
-	"github.com/guti/zencli/internal/zendeskapi"
+	"github.com/ngutman/zencli/internal/config"
+	"github.com/ngutman/zencli/internal/secrets"
+	"github.com/ngutman/zencli/internal/zendeskapi"
 )
 
 const (

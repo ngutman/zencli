@@ -1,8 +1,11 @@
 package cmd
 
 import (
+	"encoding/json"
 	"strings"
 	"testing"
+
+	"github.com/ngutman/zencli/internal/zendeskapi"
 )
 
 func TestTicketsSearchCompiledQuery(t *testing.T) {
@@ -57,5 +60,43 @@ func TestLoadTicketUpdateNoteRejectsConflictingSources(t *testing.T) {
 	}
 	if !strings.Contains(err.Error(), "pass only one of --note or --note-file") {
 		t.Fatalf("loadTicketUpdateNote() error = %q", err)
+	}
+}
+
+func TestRedactPrivateComments(t *testing.T) {
+	original := []zendeskapi.Comment{
+		{
+			ID:        1,
+			Public:    true,
+			Body:      "public body",
+			PlainBody: "public plain",
+			HTMLBody:  "<p>public html</p>",
+		},
+		{
+			ID:        2,
+			Public:    false,
+			Body:      "secret internal note",
+			PlainBody: "secret plain note",
+			HTMLBody:  "<p>secret html note</p>",
+		},
+	}
+
+	got := redactPrivateComments(original)
+	if got[0].Body != "public body" || got[0].PlainBody != "public plain" || got[0].HTMLBody != "<p>public html</p>" {
+		t.Fatalf("public comment modified: %+v", got[0])
+	}
+	if got[1].Body != redactedPrivateCommentBody || got[1].PlainBody != redactedPrivateCommentBody || got[1].HTMLBody != "" {
+		t.Fatalf("private comment not fully redacted: %+v", got[1])
+	}
+	if original[1].Body != "secret internal note" {
+		t.Fatalf("original slice mutated: %+v", original[1])
+	}
+
+	rawJSON, err := json.Marshal(got)
+	if err != nil {
+		t.Fatalf("json.Marshal() error = %v", err)
+	}
+	if strings.Contains(string(rawJSON), "secret") {
+		t.Fatalf("redacted JSON leaked private comment content: %s", string(rawJSON))
 	}
 }

@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/guti/zencli/internal/cmd"
+	"github.com/ngutman/zencli/internal/cmd"
 )
 
 func main() {

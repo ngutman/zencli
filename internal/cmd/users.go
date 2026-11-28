@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/guti/zencli/internal/zendeskapi"
+	"github.com/ngutman/zencli/internal/zendeskapi"
 )
 
 type UsersCmd struct {

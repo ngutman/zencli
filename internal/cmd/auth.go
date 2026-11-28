@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/guti/zencli/internal/config"
-	"github.com/guti/zencli/internal/secrets"
+	"github.com/ngutman/zencli/internal/config"
+	"github.com/ngutman/zencli/internal/secrets"
 )
 
 type AuthCmd struct {
@@ -123,10 +123,10 @@ func (c *AuthAddCmd) Run(app *AppContext, flags *RootFlags) error {
 		accounts.Default = name
 		defaultChanged = true
 	}
-	if err := config.SaveAccounts(accounts); err != nil {
+	if err := secrets.SetSecret(secretKey(name, authType), token); err != nil {
 		return err
 	}
-	if err := secrets.SetSecret(secretKey(name, authType), token); err != nil {
+	if err := config.SaveAccounts(accounts); err != nil {
 		return err
 	}
 	otherType := authTypeAPIToken
