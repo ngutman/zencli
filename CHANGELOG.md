@@ -1,6 +1,14 @@
 # Changelog
 
-## Unreleased
+## v0.1.4 - 2026-12-24
+
+### Fixed
+
+- Redact private ticket comments in JSON output by default (#1).
+- Use the correct Go module path, `github.com/ngutman/zencli` (#1).
+- Enable CGO in macOS release builds so saved credentials work with Keychain (#1).
+
+## Earlier releases
 
 ### Added
 
